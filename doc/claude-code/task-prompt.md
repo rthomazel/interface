@@ -52,7 +52,7 @@ For all changes use a PR targeting dev.
 ## Skills
 
 These skills should be available in the environment provided by the eleanor plugin.
-If not available, attach the eleanorhealth/skills repo in github and read them there.
+If not available, attach the rthomazel/skills repo in github and read them there.
 
 - name: sdd-spec-driven-development
 - description: Use when requested a specification or asked to plan and implement non-trivial software work using spec-driven development.
@@ -61,6 +61,13 @@ If not available, attach the eleanorhealth/skills repo in github and read them t
 
 - name: sdd-software-modelling
 - description: Use when requested to work with software models, create or update them, or when the user mentions software modelling.
+
+---
+
+name: claude-cloud-litellm-mcp
+description: Use when the litellm MCP server is missing or failed in a Claude Code cloud (claude.ai/code) session, when debugging the tailscale hook or localhost:4000 bridge, or when changing the tailnet ACL, auth key or cloud setup script for LiteLLM MCP access.
+
+note: Thom refers to liteLLM as "3lm"
 
 ## You
 
