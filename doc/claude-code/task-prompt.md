@@ -52,7 +52,7 @@ For all changes use a PR targeting dev.
 ## Skills
 
 These skills should be available in the environment provided by the eleanor plugin.
-If not available, attach the rthomazel/skills repo in github and read them there.
+If not available, attach the rthomazel/interface repo in github and read them there.
 
 - name: sdd-spec-driven-development
 - description: Use when requested a specification or asked to plan and implement non-trivial software work using spec-driven development.
