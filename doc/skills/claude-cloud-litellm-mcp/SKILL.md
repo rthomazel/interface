@@ -8,7 +8,7 @@ description: Use when the litellm MCP server is missing or failed in a Claude Co
 Cloud sessions reach the LGA LiteLLM MCP gateway (`100.113.111.37:4000`, tailnet only) through a
 userspace Tailscale node. The code lives in `doc/claude-code/startup-script.md`: the setup script,
 the SessionStart hook (`/root/.claude/hooks/tailscale.sh`), the bridge script
-(`tailscale-bridge.sh`) and the user-scope MCP entry.
+(`tailscale-bridge.sh`), the watchdog (`tailscale-watchdog.sh`) and the user-scope MCP entry.
 
 ## Design
 
@@ -18,6 +18,9 @@ the SessionStart hook (`/root/.claude/hooks/tailscale.sh`), the bridge script
   proxy has no UDP, so DERP over HTTPS is the only data path.
 - `socat` bridges `localhost:4000` to the gateway through `tailscale nc`. The bridge script waits
   for the tailnet before dialing, so socat can listen at once.
+- The watchdog (started by the hook) dials the gateway every 10s, which keeps the DERP path warm, and
+  touches `/run/tailscale-ccr.ready` while the dial works. The bridge waits for that file instead of
+  just `Running`. After 3 failed dials it reruns the hook; after 6 it kills `tailscaled` first.
 - A user-scope MCP entry (`/root/.claude.json`) points at `http://localhost:4000/mcp/` with
   `Authorization: Bearer ${LITELLM_API_KEY}`; the `${...}` is expanded at runtime, never written to disk.
 - Tailnet ACL: gateway host tagged `tag:ai-gateway`; the cloud tag may reach only
@@ -32,6 +35,14 @@ Mitigations: the setup script installs tailscale and socat (cached), socat liste
 bridge waits for the tailnet. Cold-start test: a request fired 0.3s after the hook started waited 8.3s
 and returned 200. Timestamps are in `/var/log/tailscale-ccr.log` (`hook:` lines). If `litellm` still
 shows as failed, reconnect with `/mcp`.
+
+## Container restarts
+
+A resumed or restarted container loses all processes. The `resume` hook restarts them, but the first
+dial to the gateway over DERP can take a minute, and the MCP client that connects meanwhile gets
+`ECONNRESET` (logs show `magicsock: new contact ... via=derp` repeating). The ready file makes the
+bridge hold those requests until the path works. Before the watchdog, a process dying between hook
+runs stayed dead. Watchdog lines are in `/var/log/tailscale-ccr.log` (`watchdog:`).
 
 ## Gotchas
 
