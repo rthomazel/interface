@@ -117,18 +117,60 @@ if [ ! -x /opt/tailscale/tailscaled ]; then
   rm -rf "$tmp"
 fi
 
-# Bridge command for socat: waits for the tailnet to be up, then pipes stdin/stdout to host:port.
+# Bridge command for socat: waits for the tailnet, then pipes stdin/stdout to host:port.
 # Lets socat listen before the tailnet is ready; early requests wait instead of being refused.
+# "Running" is not enough: after a container resume the first dial to the peer over DERP can
+# take a minute, and a dial made earlier gets reset. The watchdog publishes the ready file
+# once a real dial to the gateway works; if it never appears we dial anyway after 3 minutes.
 cat > /root/.claude/hooks/tailscale-bridge.sh <<'EOF'
 #!/bin/bash
 TS="/opt/tailscale/tailscale --socket=/var/run/tailscale-ccr.sock"
-for _ in $(seq 1 180); do
-  $TS status --json 2>/dev/null | grep -q '"BackendState": "Running"' && break
+for _ in $(seq 1 360); do
+  [ -e /run/tailscale-ccr.ready ] && break
   sleep 0.5
 done
 exec $TS nc "$1" "$2"
 EOF
 chmod +x /root/.claude/hooks/tailscale-bridge.sh
+
+# Keeps the bridge alive for the whole session. The hook only runs on startup|resume|compact, so
+# anything that dies in between (tailscaled, socat) stayed dead. Every 10s it dials the gateway
+# (this also keeps the DERP path warm), publishes /run/tailscale-ccr.ready while the dial works,
+# and reruns the idempotent hook after 3 failures (kills a stuck tailscaled after 6).
+cat > /root/.claude/hooks/tailscale-watchdog.sh <<'EOF'
+#!/bin/bash
+HOST="$1"
+PORT="$2"
+TS="/opt/tailscale/tailscale --socket=/var/run/tailscale-ccr.sock"
+READY="/run/tailscale-ccr.ready"
+LOG="/var/log/tailscale-ccr.log"
+fails=0
+
+log() { echo "$(date -u +%T.%3N) watchdog: $*" >>"$LOG"; }
+
+while true; do
+  if pgrep -f "socat TCP-LISTEN:${PORT}," >/dev/null && timeout 6 $TS nc "$HOST" "$PORT" </dev/null >/dev/null 2>&1; then
+    [ -e "$READY" ] || log "gateway reachable"
+    touch "$READY"
+    fails=0
+  else
+    [ -e "$READY" ] && log "gateway unreachable"
+    rm -f "$READY"
+    fails=$((fails + 1))
+    if [ "$fails" -ge 6 ]; then
+      log "restarting tailscaled"
+      pkill -x tailscaled
+      sleep 1
+    fi
+    if [ "$fails" -ge 3 ]; then
+      log "rerunning hook (fails=$fails)"
+      /root/.claude/hooks/tailscale.sh
+    fi
+  fi
+  sleep 10
+done
+EOF
+chmod +x /root/.claude/hooks/tailscale-watchdog.sh
 
 # Joins the tailnet and exposes the LGA LiteLLM MCP gateway on localhost:4000.
 cat > /root/.claude/hooks/tailscale.sh <<'EOF'
@@ -193,6 +235,10 @@ log() { echo "$(date -u +%T.%3N) hook: $*"; }
     ts up --authkey="${TAILSCALE_AUTH_KEY}" \
       --hostname="ccr-$(hostname)" --accept-dns=false --accept-routes=false --timeout=60s
     log "tailnet up"
+  fi
+  if ! pgrep -f tailscale-watchdog.sh >/dev/null 2>&1; then
+    nohup setsid /root/.claude/hooks/tailscale-watchdog.sh "$LGA_HOST" "$LGA_PORT" >/dev/null 2>&1 &
+    log "watchdog started"
   fi
   log "done"
 ) >>"$LOG" 2>&1 || echo "tailscale hook failed, see $LOG" >&2
