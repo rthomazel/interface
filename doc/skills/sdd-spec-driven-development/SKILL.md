@@ -21,13 +21,13 @@ human resolves unresolved questions of intent and scope.
 
 ## Workflow
 
-The default path is Spec → Models → Frontend Review (optional) → Code → QA. Read `AGENTS.md` and relevant
+The default path is Spec → Models → optional Consumer review → Code → QA. Read `AGENTS.md` and relevant
 artifacts first. Feedback returns to the affected phase, not the start of the workflow.
 
 ```text
-Spec → Models → FE review → Code → QA
-  ↑       ↑       ↑            ↑       │
-  └───────┴───────┴────────────┴───────┘ feedback
+Spec → Models → [Consumer review] → Code → QA
+  ↑       ↑              ↑                    │
+  └───────┴──────────────┴────────────────────┘ feedback
 ```
 
 Use the smallest artifact change and review cycle sufficient for the work.
@@ -100,16 +100,17 @@ for human approval before implementing it; larger work can repeat this cycle in
 independently understandable increments.
 SQL migrations are not modelled: write the SQL directly with rationale in comments and review it as code.
 
-### 4. Frontend review (optional)
+### 4. Consumer review (optional)
 
-Review the input/output of data and it's presentation from an usability and ergonomics standpoint.
-This is highly valuable to identify issues early and improve usefulness.
-If it does not apply or you believe it adds no value, it's fine to skip.
-For tasks that have visual user interface, discuss and present mock ups, or implement a disposable spike to obtain images.
-For applications that expose input and output contracts like MCP servers and HTTP backends, review the formal data shapes in detail.
-It's crucial to produce and display information on this phase, not just talk about it.
-Once validated and explored, revisit the spec and models as needed.
-The artifacts produced here might be preserved as documentation if desired.
+Review the feature from the perspective of someone using it: is the interaction clear, and is the information useful and easy to work with? This complements the technical design review in modelling; it is not a second pass over the same design questions. Skip this step if there is no meaningful consumer-facing behavior to review or it is unlikely to add value.
+
+For visual user interfaces, discuss and present mockups, or build a disposable spike to explore the experience.
+
+For applications with data contracts—such as MCP servers, HTTP backends, gRPC services, and GraphQL APIs—present representative inputs and outputs in the relevant format and review whether their structure and contents are clear and useful to consumers. Include important error cases where relevant.
+
+Present the interaction or contract for operator review and incorporate their feedback before implementation. If that feedback changes the approved model, update it and get approval for the change.
+
+Once the review has informed the design, revisit the spec and models as needed. Artifacts produced here may be preserved as documentation if desired.
 
 ### 5. Code
 
