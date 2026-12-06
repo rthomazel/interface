@@ -21,13 +21,13 @@ human resolves unresolved questions of intent and scope.
 
 ## Workflow
 
-The default path is Spec → Models → Code → QA. Read `AGENTS.md` and relevant
+The default path is Spec → Models → Frontend Review (optional) → Code → QA. Read `AGENTS.md` and relevant
 artifacts first. Feedback returns to the affected phase, not the start of the workflow.
 
 ```text
-Spec → Models → Code → QA
-  ↑       ↑       ↑     │
-  └───────┴───────┴─────┘ feedback
+Spec → Models → FE review → Code → QA
+  ↑       ↑       ↑            ↑       │
+  └───────┴───────┴────────────┴───────┘ feedback
 ```
 
 Use the smallest artifact change and review cycle sufficient for the work.
@@ -100,7 +100,18 @@ for human approval before implementing it; larger work can repeat this cycle in
 independently understandable increments.
 SQL migrations are not modelled: write the SQL directly with rationale in comments and review it as code.
 
-### 4. Code
+### 4. Frontend review (optional)
+
+Review the input/output of data and it's presentation from an usability and ergonomics standpoint.
+This is highly valuable to identify issues early and improve usefulness.
+If it does not apply or you believe it adds no value, it's fine to skip.
+For tasks that have visual user interface, discuss and present mock ups, or implement a disposable spike to obtain images.
+For applications that expose input and output contracts like MCP servers and HTTP backends, review the formal data shapes in detail.
+It's crucial to produce and display information on this phase, not just talk about it.
+Once validated and explored, revisit the spec and models as needed.
+The artifacts produced here might be preserved as documentation if desired.
+
+### 5. Code
 
 Implement according to the specification and approved models.
 
@@ -115,7 +126,7 @@ revise the affected model and seek approval for the changed design. If intent or
 scope must change, return to the operator and update the specification first.
 Routine coding details within the approved model do not require another approval.
 
-### 5. QA
+### 6. QA
 
 Before handing off, the agent verifies the implementation against the specification,
 models, and acceptance criteria, runs relevant tests and checks, and inspects the
