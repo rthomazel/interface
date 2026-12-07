@@ -30,6 +30,7 @@ alias qahub="PGPASSWORD=\$(gcloud auth print-access-token) psql -U thom.ribeiro@
 alias qamember="PGPASSWORD=\$(gcloud auth print-access-token) psql -U thom.ribeiro@eleanorhealth.com -d member -h \$HOME/.eleanor_sql_sockets/ele-qa-436057:us-east1:eleanor-postgres"
 alias deploy="./run release prod"
 alias d="deploy"
+alias gal="gcloud auth login"
 alias ehvpn="gcloud alpha cloud-shell ssh --project=ele-qa-436057 --authorize-session -- -D 31337 -CNq; echo configure firefox to use SOCKS proxy v5 on port 31337"
 alias yc="yarn test && yarn typeCheck && yarn lint:fix"
 alias gorun="godotenv -f .env go run -race"
