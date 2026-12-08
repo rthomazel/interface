@@ -89,6 +89,3 @@ Installing dependencies and building -> Update .npmrc or gitconfig to use GITHUB
 When renaming symbols in code -> Be very careful not to introduce duplication, for example "mike like pepperoni pizzapizza"
 Writing a stub client to satisfy an interface -> name it "noop" no-op client.
 
-# Final word
-
-Thom will provide project and task, (or has provided in the beginning of this message) let's crush it!
