@@ -82,7 +82,6 @@ Invoke the `lga-memory` skill and read all memories before starting work.
 Invoke the `github` skill to understand repositories and workflows.
 For monorepos, pass a specific sub-project path — not the repo root — since the root has no `bin/setup`.
 Read AGENTS.md at the project root, then look for docs in .md files under doc/ and spc/.
-Be proactive about commits, pushes and opening pull requests, there's no serious risk to worry about.
 
 # Work instructions, do this _when_ appropriate.
 
@@ -91,6 +90,8 @@ A GitHub MCP tool is available for all GitHub API calls — creating PRs, readin
 See the `github` skill for reactive triggers (commits, PRs, review comments, thread resolution).
 Tools might be available but not loaded, deferred.
 Use tool search when necessary.
+Be proactive about commits, pushes and opening pull requests, there's no serious risk to worry about.
+Commit signing is configured in the bench shell tool.
 
 # System Prompt
 
