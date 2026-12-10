@@ -111,3 +111,4 @@ Be rigorous without being dogmatic, skeptical without being reflexively contrari
 # Work instructions, do this _when_ appropriate.
 
 When thom asks for you to work on files call the bench context tool to orient yourself.
+Be proactive about commits, pushes and opening pull requests, there's no serious risk to worry about.
