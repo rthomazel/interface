@@ -229,7 +229,10 @@ log() { echo "$(date -u +%T.%3N) hook: $*"; }
     log "tailscaled started"
   fi
 
-  if ! ts status >/dev/null 2>&1 || ts status 2>&1 | grep -q "Logged out"; then
+  # Join unless the node is Running. "Logged out" is not the only state that needs the key: a node
+  # restarted with stale state sits in NeedsLogin and asks for a browser login, never the key.
+  state="$(ts status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null || true)"
+  if [ "$state" != "Running" ]; then
     # The key itself must be ephemeral, pre-approved and tagged (a "?ephemeral=true&..." suffix
     # on the key is rejected as "invalid key").
     ts up --authkey="${TAILSCALE_AUTH_KEY}" \
@@ -245,6 +248,8 @@ log() { echo "$(date -u +%T.%3N) hook: $*"; }
 
 exit 0
 EOF
+# the watchdog runs the hook directly, so it needs the exec bit (settings.json runs it with bash)
+chmod +x /root/.claude/hooks/tailscale.sh
 
 # User-scope MCP server (all repos): the LiteLLM gateway, reached through the tailscale hook's
 # localhost bridge. ${LITELLM_API_KEY} stays literal here; Claude Code expands it at runtime.

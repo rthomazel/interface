@@ -44,12 +44,36 @@ dial to the gateway over DERP can take a minute, and the MCP client that connect
 bridge hold those requests until the path works. Before the watchdog, a process dying between hook
 runs stayed dead. Watchdog lines are in `/var/log/tailscale-ccr.log` (`watchdog:`).
 
+## Recovery: stuck in NeedsLogin
+
+Symptom: `litellm` fails with `CONNECT_TIMEOUT` or `ECONNREFUSED`, `/var/log/tailscale-ccr.log` shows
+`machineAuthorized=false; authURL=true` and the watchdog repeating `restarting tailscaled` /
+`rerunning hook` with growing `fails=`. The node lost its registration (ephemeral nodes are deleted
+after a while offline) and tailscaled restarted with stale state, so it waits for a browser login
+and the hook never ran `tailscale up --authkey`. Reset it, then reconnect `litellm` with `/mcp`:
+
+```bash
+pkill -f tailscale-watchdog.sh; pkill -x tailscaled
+rm -rf /var/lib/tailscale-ccr /var/run/tailscale-ccr.sock /run/tailscale-ccr.ready
+bash /root/.claude/hooks/tailscale.sh   # logs "hook: tailnet up", restarts the watchdog
+```
+
+The hook now joins whenever `BackendState` is not `Running`. If a fresh `tailscale up --authkey` is
+still refused, the key is expired or revoked: make a new ephemeral, pre-approved, tagged key and update
+`TAILSCALE_AUTH_KEY` in the environment.
+
 ## Gotchas
 
+- The watchdog runs `tailscale.sh` directly, so the file needs the exec bit (`chmod +x`, now in the
+  setup script). Without it the `rerunning hook` lines are logged but nothing runs, and the
+  "Permission denied" is not logged. settings.json runs the hook with `bash`, which hides the problem
+  at session start.
 - The auth key must be ephemeral, pre-approved and tagged on the key itself. A `?ephemeral=true&...`
   suffix on the key is rejected with `invalid key`. A tagged key needs `tagOwners` for the tag.
 - The hook matcher is `startup|resume|compact`. A resumed container keeps binaries and state but
   loses processes, so without `resume` nothing restarts them.
+- The hook starts only what is not running and logs in only when the node is not `Running`, so a
+  rerun on a healthy node is a no-op.
 - The hook returns once the processes run; the node can take a second more to be `Online`.
 - `tailscale ping` (disco/TSMP) succeeds regardless of ACLs. Test ACLs with a TCP connect (see below).
 
@@ -57,7 +81,7 @@ runs stayed dead. Watchdog lines are in `/var/log/tailscale-ccr.log` (`watchdog:
 
 ```bash
 TS="/opt/tailscale/tailscale --socket=/var/run/tailscale-ccr.sock"
-$TS status --json | python3 -c "import json,sys; s=json.load(sys.stdin)['Self']; print(s['HostName'], s.get('Tags'), s.get('Online'))"
+$TS status --json | python3 -c "import json,sys; d=json.load(sys.stdin); s=d['Self']; print(d['BackendState'], s['HostName'], s.get('Tags'), s.get('Online'))"
 curl -s -H "Authorization: Bearer $LITELLM_API_KEY" localhost:4000/health/liveliness
 # ACL: rc=0 in ~1s means open, rc=124 means blocked (hung until timeout)
 timeout 8 $TS nc 100.113.111.37 4000 </dev/null; echo rc=$?   # expect 0
