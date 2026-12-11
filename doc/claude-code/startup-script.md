@@ -125,11 +125,22 @@ fi
 cat > /root/.claude/hooks/tailscale-bridge.sh <<'EOF'
 #!/bin/bash
 TS="/opt/tailscale/tailscale --socket=/var/run/tailscale-ccr.sock"
-for _ in $(seq 1 360); do
-  [ -e /run/tailscale-ccr.ready ] && break
-  sleep 0.5
-done
-exec $TS nc "$1" "$2"
+LOG="/var/log/tailscale-ccr.log"
+log() { echo "$(date -u +%T.%3N) bridge[$$]: $*" >>"$LOG"; }
+
+start=$SECONDS
+ready=yes
+if [ ! -e /run/tailscale-ccr.ready ]; then
+  ready=no
+  for _ in $(seq 1 360); do
+    [ -e /run/tailscale-ccr.ready ] && break
+    sleep 0.5
+  done
+fi
+log "connection: ready_at_arrival=$ready waited=$((SECONDS - start))s ready_now=$([ -e /run/tailscale-ccr.ready ] && echo yes || echo no)"
+
+$TS nc "$1" "$2"
+log "nc exited status=$? after=$((SECONDS - start))s"
 EOF
 chmod +x /root/.claude/hooks/tailscale-bridge.sh
 
@@ -137,6 +148,10 @@ chmod +x /root/.claude/hooks/tailscale-bridge.sh
 # anything that dies in between (tailscaled, socat) stayed dead. Every 10s it dials the gateway
 # (this also keeps the DERP path warm), publishes /run/tailscale-ccr.ready while the dial works,
 # and reruns the idempotent hook after 3 failures (kills a stuck tailscaled after 6).
+# The container is suspended while idle: the loop notices the wall clock jumping (a gap far above
+# the 10s sleep), treats it as a resume, drops the ready file and reruns the hook at once instead
+# of waiting for 3 failed dials. Every 10 minutes it writes a heartbeat, and it logs a state line
+# whenever the end-to-end HTTP check through the localhost listener changes, to diagnose resets.
 cat > /root/.claude/hooks/tailscale-watchdog.sh <<'EOF'
 #!/bin/bash
 HOST="$1"
@@ -145,10 +160,28 @@ TS="/opt/tailscale/tailscale --socket=/var/run/tailscale-ccr.sock"
 READY="/run/tailscale-ccr.ready"
 LOG="/var/log/tailscale-ccr.log"
 fails=0
+last_tick=$(date +%s)
+last_beat=$last_tick
+http_state=""
 
 log() { echo "$(date -u +%T.%3N) watchdog: $*" >>"$LOG"; }
 
+state() {
+  $TS status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("BackendState","?"))' 2>/dev/null || echo "no-daemon"
+}
+
+log "started pid=$$ boot_id=$(cat /proc/sys/kernel/random/boot_id) uptime=$(cut -d' ' -f1 /proc/uptime)s"
+
 while true; do
+  now=$(date +%s)
+  gap=$((now - last_tick))
+  last_tick=$now
+  if [ "$gap" -gt 30 ]; then
+    log "resume detected: loop was frozen for ${gap}s, backend=$(state), uptime=$(cut -d' ' -f1 /proc/uptime)s"
+    rm -f "$READY"
+    fails=3
+  fi
+
   if pgrep -f "socat TCP-LISTEN:${PORT}," >/dev/null && timeout 6 $TS nc "$HOST" "$PORT" </dev/null >/dev/null 2>&1; then
     [ -e "$READY" ] || log "gateway reachable"
     touch "$READY"
@@ -163,9 +196,26 @@ while true; do
       sleep 1
     fi
     if [ "$fails" -ge 3 ]; then
-      log "rerunning hook (fails=$fails)"
+      log "rerunning hook (fails=$fails backend=$(state) socat=$(pgrep -fc "socat TCP-LISTEN:${PORT},") tailscaled=$(pgrep -xc tailscaled))"
       /root/.claude/hooks/tailscale.sh
     fi
+  fi
+
+  # What the MCP client sees: a real HTTP request through the listener and the bridge.
+  if [ -e "$READY" ]; then
+    code="$(curl -s -m 8 -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/health/liveliness" 2>/dev/null)"
+    [ -n "$code" ] && [ "$code" != "000" ] || code="fail"
+    if [ "$code" != "$http_state" ]; then
+      log "end-to-end http check: ${http_state:-none} -> $code"
+      http_state="$code"
+    fi
+  else
+    http_state=""
+  fi
+
+  if [ $((now - last_beat)) -ge 600 ]; then
+    log "heartbeat: backend=$(state) ready=$([ -e "$READY" ] && echo yes || echo no) http=${http_state:-none} uptime=$(cut -d' ' -f1 /proc/uptime)s"
+    last_beat=$now
   fi
   sleep 10
 done
@@ -194,9 +244,14 @@ LGA_PORT="4000"
 
 log() { echo "$(date -u +%T.%3N) hook: $*"; }
 
+# A container restored from suspension keeps /run (so a ready file from the previous run) but none of its
+# processes. A stale file makes the bridge dial before the tailnet is up and reset the MCP client's
+# first request; the watchdog publishes it again once a real dial works.
+rm -f /run/tailscale-ccr.ready
+
 (
   set -eu
-  log "start"
+  log "start boot_id=$(cat /proc/sys/kernel/random/boot_id) uptime=$(cut -d' ' -f1 /proc/uptime)s socat=$(pgrep -fc 'socat TCP-LISTEN:') tailscaled=$(pgrep -xc tailscaled) watchdog=$(pgrep -fc tailscale-watchdog.sh)"
 
   command -v socat >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq socat; }
 
