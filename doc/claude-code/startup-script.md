@@ -14,7 +14,7 @@ cat > /root/.claude/settings.json <<'EOF'
   },
   "autoCompactWindow": 400000,
   "env": {
-    "MCP_TIMEOUT": "200000"
+    "MCP_TIMEOUT": "90000"
   },
   "hooks": {
     "SessionStart": [
@@ -321,7 +321,7 @@ chmod +x /root/.claude/hooks/tailscale.sh
 # tailnet for the first seconds: a plain HTTP entry then fails with ECONNREFUSED or a reset. As a stdio
 # server the client starts this wrapper at once, the wrapper waits until the gateway answers through
 # the localhost bridge, then becomes mcp-remote, so the first connect succeeds (MCP_TIMEOUT above must
-# cover the wait). A ready file only counts when the watchdog touched it in the last 40s: /run survives
+# cover the wait: at most 60s for the ready file and 15s for the checks, under the 90s). A ready file only counts when the watchdog touched it in the last 40s: /run survives
 # a resume with a file left from the previous run.
 cat > /root/.claude/hooks/litellm-mcp-stdio.sh <<'EOF'
 #!/bin/bash
@@ -339,14 +339,14 @@ log "started uptime=$(cut -d' ' -f1 /proc/uptime)s ready=$([ -e "$READY" ] && ec
 
 # no key means no tailnet hook either: nothing to wait for
 if [ -n "${TAILSCALE_AUTH_KEY:-}" ]; then
-  for _ in $(seq 1 340); do
+  for _ in $(seq 1 120); do
     ready_fresh && break
     sleep 0.5
   done
 
   code="000"
-  for _ in $(seq 1 10); do
-    code="$(curl -s -m 6 -o /dev/null -w '%{http_code}' "$URL/health/liveliness" 2>/dev/null)"
+  for _ in $(seq 1 3); do
+    code="$(curl -s -m 4 -o /dev/null -w '%{http_code}' "$URL/health/liveliness" 2>/dev/null)"
     [ "$code" = "200" ] && break
     sleep 1
   done
