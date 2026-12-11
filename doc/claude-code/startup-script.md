@@ -13,6 +13,9 @@ cat > /root/.claude/settings.json <<'EOF'
     "defaultMode": "bypassPermissions"
   },
   "autoCompactWindow": 400000,
+  "env": {
+    "MCP_TIMEOUT": "200000"
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -115,6 +118,13 @@ if [ ! -x /opt/tailscale/tailscaled ]; then
     echo "setup: tailscale install failed"
   fi
   rm -rf "$tmp"
+fi
+
+# mcp-remote turns the gateway into a stdio MCP server (see litellm-mcp-stdio.sh below), cached with the
+# environment like tailscale. Pinned; without node and npm the MCP entry stays a plain HTTP one.
+MCP_REMOTE_VERSION="0.18.1"
+if command -v npm >/dev/null 2>&1 && ! command -v mcp-remote >/dev/null 2>&1; then
+  npm install -g "mcp-remote@${MCP_REMOTE_VERSION}" || echo "setup: mcp-remote install failed"
 fi
 
 # Bridge command for socat: waits for the tailnet, then pipes stdin/stdout to host:port.
@@ -306,18 +316,71 @@ EOF
 # the watchdog runs the hook directly, so it needs the exec bit (settings.json runs it with bash)
 chmod +x /root/.claude/hooks/tailscale.sh
 
+# The MCP entry for the gateway. Claude Code connects to its MCP servers while the SessionStart hooks
+# are still running and does not retry a failed first connect, and a resumed container has no socat or
+# tailnet for the first seconds: a plain HTTP entry then fails with ECONNREFUSED or a reset. As a stdio
+# server the client starts this wrapper at once, the wrapper waits until the gateway answers through
+# the localhost bridge, then becomes mcp-remote, so the first connect succeeds (MCP_TIMEOUT above must
+# cover the wait). A ready file only counts when the watchdog touched it in the last 40s: /run survives
+# a resume with a file left from the previous run.
+cat > /root/.claude/hooks/litellm-mcp-stdio.sh <<'EOF'
+#!/bin/bash
+LOG="/var/log/tailscale-ccr.log"
+READY="/run/tailscale-ccr.ready"
+URL="http://localhost:4000"
+log() { echo "$(date -u +%T.%3N) mcp-wrapper[$$]: $*" >>"$LOG"; }
+
+ready_fresh() {
+  [ -e "$READY" ] && [ $(($(date +%s) - $(stat -c %Y "$READY"))) -lt 40 ]
+}
+
+start=$SECONDS
+log "started uptime=$(cut -d' ' -f1 /proc/uptime)s ready=$([ -e "$READY" ] && echo present || echo absent)"
+
+# no key means no tailnet hook either: nothing to wait for
+if [ -n "${TAILSCALE_AUTH_KEY:-}" ]; then
+  for _ in $(seq 1 340); do
+    ready_fresh && break
+    sleep 0.5
+  done
+
+  code="000"
+  for _ in $(seq 1 10); do
+    code="$(curl -s -m 6 -o /dev/null -w '%{http_code}' "$URL/health/liveliness" 2>/dev/null)"
+    [ "$code" = "200" ] && break
+    sleep 1
+  done
+  log "gateway http=$code ready_fresh=$(ready_fresh && echo yes || echo no) waited=$((SECONDS - start))s"
+fi
+
+if command -v mcp-remote >/dev/null 2>&1; then
+  exec mcp-remote "$URL/mcp/" --header "Authorization: Bearer ${LITELLM_API_KEY}" --transport http-only
+fi
+exec npx -y mcp-remote@0.18.1 "$URL/mcp/" --header "Authorization: Bearer ${LITELLM_API_KEY}" --transport http-only
+EOF
+chmod +x /root/.claude/hooks/litellm-mcp-stdio.sh
+
 # User-scope MCP server (all repos): the LiteLLM gateway, reached through the tailscale hook's
 # localhost bridge. ${LITELLM_API_KEY} stays literal here; Claude Code expands it at runtime.
 python3 - <<'PY'
-import json, os
+import json, os, shutil
 
 path = "/root/.claude.json"
 config = json.load(open(path)) if os.path.exists(path) else {}
-config.setdefault("mcpServers", {})["litellm"] = {
-    "type": "http",
-    "url": "http://localhost:4000/mcp/",
-    "headers": {"Authorization": "Bearer ${LITELLM_API_KEY}"},
-}
+if shutil.which("mcp-remote") or shutil.which("npx"):
+    entry = {
+        "type": "stdio",
+        "command": "/root/.claude/hooks/litellm-mcp-stdio.sh",
+        "args": [],
+        "env": {"LITELLM_API_KEY": "${LITELLM_API_KEY}"},
+    }
+else:
+    entry = {
+        "type": "http",
+        "url": "http://localhost:4000/mcp/",
+        "headers": {"Authorization": "Bearer ${LITELLM_API_KEY}"},
+    }
+config.setdefault("mcpServers", {})["litellm"] = entry
 json.dump(config, open(path, "w"), indent=2)
 PY
 
