@@ -18,9 +18,12 @@ the SessionStart hook (`/root/.claude/hooks/tailscale.sh`), the bridge script
   proxy has no UDP, so DERP over HTTPS is the only data path.
 - `socat` bridges `localhost:4000` to the gateway through `tailscale nc`. The bridge script waits
   for the tailnet before dialing, so socat can listen at once.
-- The watchdog (started by the hook) dials the gateway every 10s, which keeps the DERP path warm, and
-  touches `/run/tailscale-ccr.ready` while the dial works. The bridge waits for that file instead of
-  just `Running`. After 3 failed dials it reruns the hook; after 6 it kills `tailscaled` first.
+- The watchdog (started by the hook) dials the gateway every 10s while it is reachable, which keeps
+  the DERP path warm, and every ~4s (3s timeout, 1s nap) while it is not, so the ready file appears
+  soon after the path works. It touches `/run/tailscale-ccr.ready` while the dial works. The bridge
+  waits for that file instead of just `Running`. Once the gateway has been down 30s it reruns the hook;
+  after 60s it kills `tailscaled` first. Both are counted in seconds, so the fast polling does not
+  shorten them, and act at most once per 10s.
 - A user-scope MCP entry (`/root/.claude.json`) points at `http://localhost:4000/mcp/` with
   `Authorization: Bearer ${LITELLM_API_KEY}`; the `${...}` is expanded at runtime, never written to disk.
 - Tailnet ACL: gateway host tagged `tag:ai-gateway`; the cloud tag may reach only
@@ -43,6 +46,20 @@ dial to the gateway over DERP can take a minute, and the MCP client that connect
 `ECONNRESET` (logs show `magicsock: new contact ... via=derp` repeating). The ready file makes the
 bridge hold those requests until the path works. Before the watchdog, a process dying between hook
 runs stayed dead. Watchdog lines are in `/var/log/tailscale-ccr.log` (`watchdog:`).
+
+An idle session is not just idle: the container is suspended and restored with a new `boot_id` and
+`uptime` of a few seconds. Every process dies, including the stdio wrapper, so the MCP client restarts
+it and `litellm` looks "still connecting" until the gateway answers (measured: 14s before the fast
+polling, of which ~6s was the first dial waiting out the watchdog's timeout and 10s sleep; the log line
+`gateway reachable after Ns down` now says how long the path took). Idle-timeout keepalives cannot help
+here; a fast first dial after resume does.
+
+Reading a restore in `/var/log/tailscale-ccr.log`, in order: `hook: start boot_id=...` (new boot_id,
+tiny uptime), `watchdog: started`, `watchdog: gateway reachable`, then `mcp-wrapper[pid]: gateway http=200
+... waited=Ns` (N is the user-visible gap). The wrapper also logs its `started` line with `boot_id` and
+`ppid`, then `exec mcp-remote <version>`, every `mcp-remote:` stderr line (API key masked) and
+`mcp-remote exited, stderr closed after Ns` when it ends. The lines just before the exit say why
+(`ECONNRESET`, clean stdin close, crash).
 
 ## Recovery: stuck in NeedsLogin
 
