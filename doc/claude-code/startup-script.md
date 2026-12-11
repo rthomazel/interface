@@ -155,12 +155,16 @@ EOF
 chmod +x /root/.claude/hooks/tailscale-bridge.sh
 
 # Keeps the bridge alive for the whole session. The hook only runs on startup|resume|compact, so
-# anything that dies in between (tailscaled, socat) stayed dead. Every 10s it dials the gateway
-# (this also keeps the DERP path warm), publishes /run/tailscale-ccr.ready while the dial works,
-# and reruns the idempotent hook after 3 failures (kills a stuck tailscaled after 6).
+# anything that dies in between (tailscaled, socat) stayed dead. While the gateway is reachable it
+# dials every 10s (this also keeps the DERP path warm); while it is not, it dials every ~4s (3s
+# timeout, 1s nap) so the ready file is published as soon as the DERP path works instead of up to
+# ~16s later. It publishes /run/tailscale-ccr.ready while the dial works, reruns the idempotent
+# hook once the gateway has been down 30s and kills a stuck tailscaled after 60s, at most once per
+# 10s. Downtime is measured in seconds, not failed dials, so the fast polling does not shorten
+# those grace periods.
 # The container is suspended while idle: the loop notices the wall clock jumping (a gap far above
 # the 10s sleep), treats it as a resume, drops the ready file and reruns the hook at once instead
-# of waiting for 3 failed dials. Every 10 minutes it writes a heartbeat, and it logs a state line
+# of waiting out the 30s. Every 10 minutes it writes a heartbeat, and it logs a state line
 # whenever the end-to-end HTTP check through the localhost listener changes, to diagnose resets.
 cat > /root/.claude/hooks/tailscale-watchdog.sh <<'EOF'
 #!/bin/bash
@@ -169,7 +173,8 @@ PORT="$2"
 TS="/opt/tailscale/tailscale --socket=/var/run/tailscale-ccr.sock"
 READY="/run/tailscale-ccr.ready"
 LOG="/var/log/tailscale-ccr.log"
-fails=0
+down_for=0 # seconds the gateway has been unreachable
+last_act=0 # epoch of the last recovery action
 last_tick=$(date +%s)
 last_beat=$last_tick
 http_state=""
@@ -186,28 +191,38 @@ while true; do
   now=$(date +%s)
   gap=$((now - last_tick))
   last_tick=$now
+  step=$gap
   if [ "$gap" -gt 30 ]; then
     log "resume detected: loop was frozen for ${gap}s, backend=$(state), uptime=$(cut -d' ' -f1 /proc/uptime)s"
     rm -f "$READY"
-    fails=3
+    down_for=30 # rerun the hook at once
+    step=0
   fi
 
-  if pgrep -f "socat TCP-LISTEN:${PORT}," >/dev/null && timeout 6 $TS nc "$HOST" "$PORT" </dev/null >/dev/null 2>&1; then
-    [ -e "$READY" ] || log "gateway reachable"
+  # patient while up (a slow dial must not flap the ready file), quick while down
+  dial_timeout=3
+  [ -e "$READY" ] && dial_timeout=6
+
+  if pgrep -f "socat TCP-LISTEN:${PORT}," >/dev/null && timeout "$dial_timeout" $TS nc "$HOST" "$PORT" </dev/null >/dev/null 2>&1; then
+    [ -e "$READY" ] || log "gateway reachable after ${down_for}s down"
     touch "$READY"
-    fails=0
+    down_for=0
   else
     [ -e "$READY" ] && log "gateway unreachable"
     rm -f "$READY"
-    fails=$((fails + 1))
-    if [ "$fails" -ge 6 ]; then
-      log "restarting tailscaled"
-      pkill -x tailscaled
-      sleep 1
-    fi
-    if [ "$fails" -ge 3 ]; then
-      log "rerunning hook (fails=$fails backend=$(state) socat=$(pgrep -fc "socat TCP-LISTEN:${PORT},") tailscaled=$(pgrep -xc tailscaled))"
-      /root/.claude/hooks/tailscale.sh
+    down_for=$((down_for + step))
+    if [ $((now - last_act)) -ge 10 ]; then
+      if [ "$down_for" -ge 60 ]; then
+        log "restarting tailscaled (down_for=${down_for}s)"
+        pkill -x tailscaled
+        sleep 1
+        last_act=$now
+      fi
+      if [ "$down_for" -ge 30 ]; then
+        log "rerunning hook (down_for=${down_for}s backend=$(state) socat=$(pgrep -fc "socat TCP-LISTEN:${PORT},") tailscaled=$(pgrep -xc tailscaled))"
+        /root/.claude/hooks/tailscale.sh
+        last_act=$now
+      fi
     fi
   fi
 
@@ -227,7 +242,7 @@ while true; do
     log "heartbeat: backend=$(state) ready=$([ -e "$READY" ] && echo yes || echo no) http=${http_state:-none} uptime=$(cut -d' ' -f1 /proc/uptime)s"
     last_beat=$now
   fi
-  sleep 10
+  if [ -e "$READY" ]; then sleep 10; else sleep 1; fi
 done
 EOF
 chmod +x /root/.claude/hooks/tailscale-watchdog.sh
