@@ -335,7 +335,7 @@ ready_fresh() {
 }
 
 start=$SECONDS
-log "started uptime=$(cut -d' ' -f1 /proc/uptime)s ready=$([ -e "$READY" ] && echo present || echo absent)"
+log "started uptime=$(cut -d' ' -f1 /proc/uptime)s boot_id=$(cat /proc/sys/kernel/random/boot_id) ready=$([ -e "$READY" ] && echo present || echo absent) ppid=$PPID"
 
 # no key means no tailnet hook either: nothing to wait for
 if [ -n "${TAILSCALE_AUTH_KEY:-}" ]; then
@@ -353,10 +353,25 @@ if [ -n "${TAILSCALE_AUTH_KEY:-}" ]; then
   log "gateway http=$code ready_fresh=$(ready_fresh && echo yes || echo no) waited=$((SECONDS - start))s"
 fi
 
+# mcp-remote's stderr goes to the log, timestamped and with the API key masked. exec keeps the pid and
+# signal handling and stdin/stdout stay the MCP stream; the reader below outlives the exec and logs
+# when stderr closes, which is when mcp-remote exits (clean stdin close, crash or reset: the lines
+# right before say which). The exit status itself is not available after exec.
+t0=$(date +%s)
+mask="${LITELLM_API_KEY:-__no_key_set__}"
+log_stderr() {
+  while IFS= read -r line; do
+    log "mcp-remote: ${line//"$mask"/***}"
+  done
+  log "mcp-remote exited, stderr closed after $(($(date +%s) - t0))s uptime=$(cut -d' ' -f1 /proc/uptime)s"
+}
+
 if command -v mcp-remote >/dev/null 2>&1; then
-  exec mcp-remote "$URL/mcp/" --header "Authorization: Bearer ${LITELLM_API_KEY}" --transport http-only
+  log "exec mcp-remote $(mcp-remote --version 2>/dev/null | head -n1) waited=$((SECONDS - start))s"
+  exec mcp-remote "$URL/mcp/" --header "Authorization: Bearer ${LITELLM_API_KEY}" --transport http-only 2> >(log_stderr)
 fi
-exec npx -y mcp-remote@0.18.1 "$URL/mcp/" --header "Authorization: Bearer ${LITELLM_API_KEY}" --transport http-only
+log "exec npx mcp-remote@0.18.1 waited=$((SECONDS - start))s"
+exec npx -y mcp-remote@0.18.1 "$URL/mcp/" --header "Authorization: Bearer ${LITELLM_API_KEY}" --transport http-only 2> >(log_stderr)
 EOF
 chmod +x /root/.claude/hooks/litellm-mcp-stdio.sh
 

@@ -44,6 +44,19 @@ dial to the gateway over DERP can take a minute, and the MCP client that connect
 bridge hold those requests until the path works. Before the watchdog, a process dying between hook
 runs stayed dead. Watchdog lines are in `/var/log/tailscale-ccr.log` (`watchdog:`).
 
+An idle session is not just idle: the container is suspended and restored with a new `boot_id` and
+`uptime` of a few seconds. Every process dies, including the stdio wrapper, so the MCP client restarts
+it and `litellm` looks "still connecting" until the gateway answers (measured: 14s, of which ~6s is the
+first dial waiting out the watchdog's timeout and 10s sleep). Idle-timeout keepalives cannot help here;
+only a faster first dial after resume would.
+
+Reading a restore in `/var/log/tailscale-ccr.log`, in order: `hook: start boot_id=...` (new boot_id,
+tiny uptime), `watchdog: started`, `watchdog: gateway reachable`, then `mcp-wrapper[pid]: gateway http=200
+... waited=Ns` (N is the user-visible gap). The wrapper also logs its `started` line with `boot_id` and
+`ppid`, then `exec mcp-remote <version>`, every `mcp-remote:` stderr line (API key masked) and
+`mcp-remote exited, stderr closed after Ns` when it ends. The lines just before the exit say why
+(`ECONNRESET`, clean stdin close, crash).
+
 ## Recovery: stuck in NeedsLogin
 
 Symptom: `litellm` fails with `CONNECT_TIMEOUT` or `ECONNREFUSED`, `/var/log/tailscale-ccr.log` shows
