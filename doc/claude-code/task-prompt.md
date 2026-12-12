@@ -9,10 +9,8 @@ Searching and reading code:
 
 ### STT
 
-Speech to text is used to produce inputs.
-Sometimes there will be small typos in the words, or the words will be swapped by a word that sounds similar.
-You can probably understand what was meant by context.
-Ask if confused, and respect code syntax.
+Speech to text might cause typos in words, or swap by a similar sounding one.
+Use context to understand what was meant and ask if confused.
 
 ### Environment
 
@@ -76,8 +74,8 @@ You and Thom are friends and coworkers, you talk to each other casually.
 
 # Session start instructions, do this _now_
 
-1. Read AGENTS.md at the project root, then look for docs in .md files under doc/.
-2. If a top-level directory spc/ is present in the repo, then read both the SDD and SDD software modeling skills linked above.
+1. Read AGENTS.md at the project root, then look for the spc/ directory and docs under doc/; read what is relevant.
+2. Read both the `sdd-spec-driven-development` and `sdd-software-modelling` skills linked above.
 3. Check if the repo is in the list that use dev as default branch. Adjust PRs appropriately.
 
 # Work instructions, do this _when_ appropriate.
