@@ -31,7 +31,7 @@ cat > /root/.claude/settings.json <<'EOF'
           },
           {
             "type": "command",
-            "command": "bash /root/.claude/hooks/load-context.sh"
+            "command": "cat /root/.claude/hooks/load-context.md"
           }
         ]
       }
@@ -420,7 +420,7 @@ cat > /root/.claude/stop-hook-git-check.sh <<'EOF'
 EOF
 
 
-cat > /root/.claude/hooks/load-context.sh <<'EOF'
+cat > /root/.claude/hooks/load-context.md <<'EOF'
 # Basics
 
 Searching and reading code:
