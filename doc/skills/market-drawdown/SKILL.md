@@ -37,15 +37,15 @@ Call `investments_us` `run_monitor` with:
 
 ## Reading the pattern
 
-Give each ETF its zone, as a monitoring label and not a trading signal:
+Give each ETF its zone, using Thom's calibration (around 5% is normal, 10% is a dip, 40% is severe), as a monitoring label and not a trading signal:
 
 | Drawdown      | Zone       |
 | ------------- | ---------- |
 | 0 to -5%      | Normal     |
-| -5 to -10%    | Elevated   |
-| -10 to -15%   | Correction |
-| -15 to -20%   | Severe     |
-| below -20%    | Bear market |
+| -5 to -15%    | Dip        |
+| -15 to -30%   | Correction |
+| -30 to -40%   | Deep       |
+| below -40%    | Severe     |
 
 Then compare the four, using the `high_date` of each (an old high means a long lag, not a fresh selloff):
 
@@ -54,7 +54,7 @@ Then compare the four, using the `high_date` of each (an old high means a long l
 - **RSP deeper than SPY:** narrow market. A few mega-caps are carrying the index while the typical stock is weaker. A late-cycle pattern when it persists.
 - **IWM the deepest:** small caps lead down. Typically rate, credit or domestic growth worries, since small companies borrow more and depend on the domestic economy.
 - **IWM at or near highs while the others lag:** a rotation away from mega-cap growth, usually a healthier breadth signal.
-- **Two of four below -10%:** a developing correction. **Three:** broad. **All four:** widespread weakness.
+- **Two of four below -10%:** a developing selloff. **Three:** broad. **All four:** widespread weakness.
 - **All four deep together:** a market-wide risk-off. Check how fast it came (high dates close together) against a slow grind.
 
 ## Reporting
