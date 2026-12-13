@@ -53,6 +53,7 @@ Commits & pull requests follow the basics of [conventional commits](https://www.
 Examples: "refactor(cmd): remove unused jobs", "docs: update AGENTS.md"
 Use conventional commits for PR titles and commit messages.
 Create and edit PRs with the litellm `api_keys-github` tool, fall back to `gh api` if it's unavailable.
+The litellm tools are deferred: load it first with ToolSearch `select:mcp__litellm__api_keys-github` before deciding it's unavailable.
 
 ## Searching and reading code
 
