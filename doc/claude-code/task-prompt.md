@@ -52,6 +52,7 @@ description: Use when the litellm MCP server is missing or failed in a Claude Co
 Commits & pull requests follow the basics of [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/#summary), check git history for examples.
 Examples: "refactor(cmd): remove unused jobs", "docs: update AGENTS.md"
 Use conventional commits for PR titles and commit messages.
+Create and edit PRs with the litellm `api_keys-github` tool, fall back to `gh api` if it's unavailable.
 
 ## Searching and reading code
 
