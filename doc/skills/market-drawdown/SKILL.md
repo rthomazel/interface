@@ -37,7 +37,7 @@ Call `investments_us` `run_monitor` with:
 
 ## Reading the pattern
 
-Give each ETF its zone, using Thom's calibration (around 5% is normal, 10% is a dip, 20% is a bear market, 30 to 40% is severe), as a monitoring label and not a trading signal:
+Give each ETF its zone, using Thom's calibration (around 5% is normal, 10% is a dip, 20% is a bear market, 30 to 40% sits between bear and severe, 40% and deeper is severe), as a monitoring label and not a trading signal:
 
 | Drawdown      | Zone        |
 | ------------- | ----------- |
@@ -45,7 +45,8 @@ Give each ETF its zone, using Thom's calibration (around 5% is normal, 10% is a 
 | -5 to -10%    | Dip         |
 | -10 to -20%   | Correction  |
 | -20 to -30%   | Bear market |
-| below -30%    | Severe      |
+| -30 to -40%   | Deep bear   |
+| below -40%    | Severe      |
 
 Then compare the four, using the `high_date` of each (an old high means a long lag, not a fresh selloff):
 
