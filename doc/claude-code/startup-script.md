@@ -422,6 +422,7 @@ EOF
 
 cat > /root/.claude/hooks/load-context.md <<'EOF'
 Do this now, before anything else.
-Attach the `rthomazel/interface` repo (default branch `dev`), then read `doc/claude-code/task-prompt.md` in full and follow it.
-If the repo can't be attached, tell Thom and carry on.
+First check if the `rthomazel/interface` repo is already cloned, look in `/home/user/interface`. Only if it's missing, attach it (default branch `dev`).
+Then read `doc/claude-code/task-prompt.md` in full and follow it.
+If the repo can't be found or attached, tell Thom and carry on.
 EOF
