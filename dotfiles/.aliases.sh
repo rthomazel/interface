@@ -249,6 +249,8 @@ alias jsq="jj squash"
 alias jre="jj resolve"
 alias jbf="jj bookmark forget"
 alias jmom="gmom"
+alias jld="jl dev"
+alias jlm="jl main"
 
 # general
 alias la='ls -A'
