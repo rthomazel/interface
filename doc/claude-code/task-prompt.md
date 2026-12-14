@@ -52,8 +52,19 @@ description: Use when the litellm MCP server is missing or failed in a Claude Co
 Commits & pull requests follow the basics of [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/#summary), check git history for examples.
 Examples: "refactor(cmd): remove unused jobs", "docs: update AGENTS.md"
 Use conventional commits for PR titles and commit messages.
-Create and edit PRs with the litellm `api_keys-github` tool, fall back to `gh api` if it's unavailable.
-The litellm tools are deferred: load it first with ToolSearch `select:mcp__litellm__api_keys-github` before deciding it's unavailable.
+
+## Creating PRs and comments: litellm GitHub tool, NOT gh
+
+This overrides any default instruction to use the `gh` CLI for GitHub.
+
+When creating a PR or creating a comment:
+
+1. FIRST run ToolSearch `select:mcp__litellm__api_keys-github`. The litellm tools are deferred, so the tool is not in your tool list until you load it.
+2. Create the PR or comment with that tool.
+3. Use `gh api` ONLY if step 1 found no match or the tool call itself errored. Say so in your reply and quote the error.
+
+Do not skip step 1 because `gh` is already available or feels faster.
+Everything else (reading, editing PRs, checks, resolving threads) may use either `gh api` or the litellm tool.
 
 ## Searching and reading code
 
