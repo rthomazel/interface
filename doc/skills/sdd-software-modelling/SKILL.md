@@ -29,10 +29,9 @@ Specs should contain intention, decisions, motivations, use cases, behavior, con
 - Data storage
 - Data flows
 
-Models should contain schemas, structure, implementation notes and details.
+Models should contain implementation structure and details that are hard to read in code, see "What to model" below.
 
-- Schema (in-code types and structures; SQL schema is written as SQL, see below)
-- Types
+- Types and schemas that carry non-obvious semantics (SQL schema is written as SQL, see below)
 - File names
 - Function signatures
 - Error handling flows
@@ -43,6 +42,31 @@ Models should contain schemas, structure, implementation notes and details.
 
 Avoid long comments in models, prose fits better in the spec.
 Reserve comments on models for implementation notes, and non-obvious behavior.
+
+### What to model
+
+Model what is hard to read in code and skip the rest.
+A model that restates its code costs review and upkeep and saves nothing.
+It also drifts, and a wrong model is worse than none.
+
+Model:
+
+- Transactions, locking and ordering guarantees
+- State machines and transitions
+- Multi-step flows, especially with non-trivial error handling
+- Concurrency, retries and idempotency
+- Edge cases and invariants the code doesn't make obvious
+- API surface and interfaces others depend on
+
+Skip:
+
+- Trivial functions: constructors, getters, thin wrappers, simple mapping
+- Structs, types and enums whose fields read clearly in code
+- Plain config, generated code, and files with nothing non-obvious in them
+
+A file with nothing worth modelling gets no model.
+A model may cover only the notable parts of its file; it does not need to enumerate everything.
+Never duplicate what the code already states clearly, point at it instead.
 
 ### Models
 
@@ -138,7 +162,7 @@ Generic
 - Structure: top-level headings, in this order: Constants, Vars, Types, Interfaces, Functions each
   present only if the file has content for it. Each var, type, interface, or function gets its own H2 under its section.
   Constants stay a flat list under one # Constants heading. A function or method's heading is its full signature verbatim.
-- Types: type keywords followed by name, no tags and fields as a numbered list; add other details as prose.
+- Types: only when a type carries semantics the code doesn't show (invariants, units, lifecycle, ownership). Do not list fields the code shows; describe the notable ones as prose.
 - Constants: name = value, with any derived or notable behavior as a trailing clause or prose.
 - Interfaces: H2 heading is the interface name, list its methods as a numbered list, same signature format as a function, no receiver.
   Add a short paragraph for each method, use an H3 with same signature format as a function. Add other details as prose.
@@ -156,7 +180,7 @@ Functions
 
 - Signatures, always name arguments and return values.
 - Use `Receiver.Method(args) returnType` for receiver methods.
-- Trivial implementations are one line — a signature followed by a single prose sentence describing what it does.
+- Omit trivial functions. When one is included for context, it is a signature followed by a single prose sentence.
 - Functions calls use the actual function name, followed by ().
 - Non-trivial function bodies are a numbered step list, one step per line.
 - Branches are nested sub-steps, indented, phrased `if <condition>, <action>, <action> ...`.
@@ -210,20 +234,8 @@ literals.
 
 ## queueEntryRow
 
-1. ID UUID
-2. ClientID UUID
-3. RetryKey string
-4. PatientID *string
-5. StaffID *UUID
-6. Status string
-7. PatientCreationStatus string
-8. Demographics RawMessage
-9. CreatedAt Time
-10. StartedAt *Time
-11. CompletedAt *Time
-12. CancelledAt *Time
-13. CancellationReason *string
-14. CancellationNote *string
+Database row for queue_entries. Demographics is stored as raw JSON. Status and PatientCreationStatus
+are plain strings, validated in the app layer (see ErrInvalidEnumValue).
 
 # Interfaces
 
