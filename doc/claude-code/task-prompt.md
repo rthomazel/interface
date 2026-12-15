@@ -62,6 +62,7 @@ When creating a PR or creating a comment:
 1. FIRST run ToolSearch `select:mcp__litellm__api_keys-github`. The litellm tools are deferred, so the tool is not in your tool list until you load it.
 2. Create the PR or comment with that tool.
 3. Use `gh api` ONLY if step 1 found no match or the tool call itself errored. Say so in your reply and quote the error.
+4. If PR, subscribe to updates using the `subscribe_pr_activity` tool.
 
 Do not skip step 1 because `gh` is already available or feels faster.
 
