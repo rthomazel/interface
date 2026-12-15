@@ -24,6 +24,11 @@ human resolves unresolved questions of intent and scope.
 The default path is Spec → Models → optional Consumer review → Code → QA. Read `AGENTS.md` and relevant
 artifacts first. Feedback returns to the affected phase, not the start of the workflow.
 
+**By default, deliver spec, models, and code together for every task, with no approval gates in between.**
+The goal is to spare the operator from reviewing most changes and keep their attention for high-value ones.
+Review of specs and models is on request: assume the operator will ask for it when they need it.
+The one exception is large work or a new feature, see "Pause before implementing" below.
+
 ```text
 Spec → Models → [Consumer review] → Code → QA
   ↑       ↑              ↑                    │
@@ -31,12 +36,11 @@ Spec → Models → [Consumer review] → Code → QA
 ```
 
 Use the smallest artifact change and review cycle sufficient for the work.
-For a simple change, aim for one model review cycle before implementation, not
-separate approvals for every artifact or workflow step. Operator-provided intent
+Do not ask for separate approvals for artifacts or workflow steps. Operator-provided intent
 and implementation decisions are established input: bring them up again only
 when confusing or conflicting with constraints. Carry implementation decisions
 into models rather than restating them in task descriptions or asking for approval again.
-Present the changed design, not a repeated explanation of the unchanged feature.
+When handing off, present the changed design, not a repeated explanation of the unchanged feature.
 Update existing artifacts where necessary; do not create redundant summaries,
 plans, or checklists. Keep appropriate verification even when narration is brief.
 
@@ -95,9 +99,9 @@ spc/<feature-name>/spec.md
 Use the `sdd-software-modelling` skill to create or update models for a coherent
 change. Models are the primary technical review artifact: software structure,
 schemas, signatures, algorithms, and error flows belong there, not in tasks.
-Discuss and resolve design questions during this phase. Present the model diff
-for human approval before implementing it; larger work can repeat this cycle in
-independently understandable increments.
+Resolve design questions during this phase, asking the operator only when intent
+or constraints are unclear. Write the models and continue to code; do not wait
+for approval. The operator reviews models and specs afterwards, or earlier if they asked.
 SQL migrations are not modelled: write the SQL directly with rationale in comments and review it as code.
 
 ### 4. Consumer review (optional)
@@ -108,13 +112,22 @@ For visual user interfaces, discuss and present mockups, or build a disposable s
 
 For applications with data contracts—such as MCP servers, HTTP backends, gRPC services, and GraphQL APIs—present representative inputs and outputs in the relevant format and review whether their structure and contents are clear and useful to consumers. Include important error cases where relevant.
 
-Present the interaction or contract for operator review and incorporate their feedback before implementation. If that feedback changes the approved model, update it and get approval for the change.
+Present the interaction or contract for operator review and incorporate their feedback before implementation. If that feedback changes the models, update them.
 
 Once the review has informed the design, revisit the spec and models as needed. Artifacts produced here may be preserved as documentation if desired.
 
+### Pause before implementing (large work and new features)
+
+When the work is large or is a new feature, write the spec and models first, then
+stop before implementation and explicitly ask the operator to confirm that you
+should implement everything. This gives them a chance to request a review of the
+specs and models. Do not offer a review step or ask for approval of the artifacts
+themselves: the question is only whether to proceed. Silence on review means
+confirming the implementation. Small and medium changes skip this pause.
+
 ### 5. Code
 
-Implement according to the specification and approved models.
+Implement according to the specification and models.
 
 - Keep changes scoped to the specification.
 - Add or update tests.
@@ -123,9 +136,9 @@ Implement according to the specification and approved models.
 - Update change files with PR refs when used.
 
 Do not silently redesign the work. If implementation exposes a design problem,
-revise the affected model and seek approval for the changed design. If intent or
+revise the affected model and call out the change when handing off. If intent or
 scope must change, return to the operator and update the specification first.
-Routine coding details within the approved model do not require another approval.
+Routine coding details within the model do not require approval.
 
 ### 6. QA
 
@@ -135,11 +148,11 @@ final diff. Passing these checks means ready for operator QA, not QA complete.
 
 The operator exercises the software and brings feedback. Iterate at the affected level:
 
-- Implementation differs from the approved model: fix code and verify.
-- Software design needs adjustment: update the model, review the change, then code.
+- Implementation differs from the model: fix code and verify.
+- Software design needs adjustment: update the model, then code, and review the model change if the operator asks.
 - Intended behavior or scope changes: update the spec, then affected models and code.
 
-Update affected documentation and approved intent/design changes, record unresolved
+Update affected documentation and intent/design changes, record unresolved
 follow-ups, and report actual check and operator QA status. Ensure artifacts reflect
 the completed work; confirm checklist accuracy only when a checklist is used.
 
@@ -196,11 +209,11 @@ Avoid an actual markdown ul/li list.
 
 ## [ ] 1. Add the recovery data model
 
-Implement the approved recovery storage model. See the affected storage model file.
+Implement the recovery storage model. See the affected storage model file.
 
 ## [ ] 2. Implement the recovery endpoint
 
-Implement the approved recovery handler model. See the affected handler model file.
+Implement the recovery handler model. See the affected handler model file.
 ```
 
 ## OKF frontmatter

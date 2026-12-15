@@ -75,24 +75,25 @@ Models are the primary technical review artifact, not a supplement to task descr
 Discussion and investigation continue here to resolve software structure; return to
 the specification when intent or scope needs clarification.
 
-For simple changes, aim for one model review cycle before implementation. Treat
+Models are delivered together with the spec and code by default, without an
+approval gate. The operator reviews them on request, and for large work or new
+features the SDD skill's "Pause before implementing" applies. Treat
 operator-provided intent and implementation decisions as established input; bring
 them up again only when confusing or conflicting with constraints. Present the
 model delta rather than repeating unchanged design or creating redundant artifacts.
-If the existing approved model already describes the intended behavior, an
-implementation-only correction requires neither a fabricated model edit nor
-renewed approval of unchanged design.
+If the existing model already describes the intended behavior, an
+implementation-only correction requires no fabricated model edit.
 For generated code, configuration-only changes, or code outside the modeled scope, note the exception and skip.
 SQL is an exception: do not model SQL migrations or other plain schema definitions.
 Write the SQL directly and review it as code, with the rationale and non-obvious decisions in comments.
 A model of declarative SQL would restate the DDL and drift from it. Modelling still applies to the code that uses the schema.
-Only produce code after the model is approved.
-Approval comes from a human reviewer and may be recorded in the model metadata.
+Do not wait for model approval before writing code, unless the operator asked for a review step
+or the work is large or a new feature (see "Pause before implementing" in the SDD skill).
+When the operator reviews a model, the approval comes from a human reviewer and may be recorded in the model metadata.
 
-When the design changes, begin the implementation PR with the model changes only.
-After the models are approved, implement the code.
-The model and code may be committed in the same PR for convenience, or in separate PRs when that better fits the project's workflow.
-In either case, verify the final model against the implementation before handing
+Models and code are committed together by default. Use separate commits or PRs when
+the operator asks for a model review first, or when that better fits the project's workflow.
+Either way, verify the final model against the implementation before handing
 off for operator QA. Agent checks mean ready for QA, not QA complete.
 
 ```
@@ -118,8 +119,8 @@ Spec → Models → Code → QA
   └───────┴───────┴─────┘ feedback
 ```
 
-Review coherent model changes independently of task boundaries. For larger work,
-repeat the model-review-and-implementation cycle in understandable increments.
+Model changes are reviewed on request, independently of task boundaries. For larger work,
+deliver in understandable increments, pausing before implementation as the SDD skill describes.
 Plans and tasks are optional delivery coordination, not prerequisites or mandatory
 review gates. Use the SDD skill's “Optional delivery coordination” section when
 large work needs staging, work is deferred or batched, or the operator requests it.
@@ -146,7 +147,7 @@ Continuous integration of documentation and models against the code they documen
 
 - Incorrect models are bugs, worse than no model
 - Projects should consider CI checks that require models to be updated when a covered code file is updated
-- When the design changes, begin implementation PRs with model changes first for a clean diff; code follows model approval, either in the same PR or a separate one.
+- When the design changes, keep model changes in their own commit for a clean diff; the operator reviews them on request, and the code may share the PR.
 
 ## Model syntax rules
 
