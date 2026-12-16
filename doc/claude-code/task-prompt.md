@@ -64,10 +64,11 @@ When creating a PR or creating a comment:
 3. Use `gh api` ONLY if step 1 found no match or the tool call itself errored. Say so in your reply and quote the error.
 4. If PR, subscribe to updates using the `subscribe_pr_activity` tool.
 5. If PR, construct the body _exactly_ like this:
-   - A paragraph with a summary, emphasize what's not in the code.
-   - Extra paragraph only if necessary for complex work.
+   - A paragraph with a summary, emphasize what's not in the code, make it very concise and short.
+   - Extra paragraph only if necessary for complex work, not needed for most diffs under 200 lines.
    - Follow with an empty line.
-   - If the change is not understood at a glance on the diff, add bullets with a sentence each describing parts of the implementation.
+   - Add bullets with a sentence each describing parts of the implementation, not needed for most diffs under 200 lines.
+   - do NOT mention tests or specs in the bullets or anything already mentioned in the summary.
 
 Do not skip step 1 because `gh` is already available or feels faster.
 
