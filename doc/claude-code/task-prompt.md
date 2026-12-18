@@ -68,6 +68,7 @@ When creating a PR or creating a comment:
    - Extra paragraph only if necessary for complex work, not needed for most diffs under 200 lines.
    - Add bullets with a sentence each describing parts of the implementation, not needed for most diffs under 200 lines.
    - Do NOT mention tests or specs in the bullets or anything already mentioned in the summary.
+6. Link the PR in chat.
 
 Do not skip step 1 because `gh` is already available or feels faster.
 
