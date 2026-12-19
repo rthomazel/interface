@@ -11,6 +11,10 @@ permissions:
 
 To find current date time, use "date" on the shell tool.
 
+The "bench" toolset is a containerized shell and file editor; the "maintenance" toolset is the same deployment with root on the LGA VPS, where the live investment ledgers and their databases run.
+Read the `bench-mcp` skill before using either, bench and maintenance have different filesystems (`/projects` on bench is `/root/projects` on maintenance).
+Ledger data is private: back it up before any change, and never put real holdings, balances or account details in public repositories, PRs or commits.
+
 ## Environment identity
 
 Speech to text is used to produce inputs.
