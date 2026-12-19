@@ -22,6 +22,7 @@ permissions:
 
 To find current date time, use "date" on the shell tool.
 The "maintenance" toolset is a mcp/bench deployment with root privileges on the LGA VPS, for introspection, maintenance and debugging, use with care!
+Bench and maintenance are different hosts with different filesystems, `/projects` on bench is `/root/projects` on maintenance. Read the `bench-mcp` skill before moving files between them or deploying.
 The "archam5_maintenance" is another mcp/bench deployment on Thom's machine, use only if prompted to do so.
 
 ## Environment identity
