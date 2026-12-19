@@ -787,7 +787,7 @@ prompt() {
 
 inf() {
   local rc="$HOME/.config/github.com.rthomazel/.infrc"
-  local project SECRETS_HOST=secrets.golang.dev.br
+  local project SECRETS_HOST=secrets.saiga-hue.ts.net
   project=$(basename "$PWD")
 
   if ! timeout 2 infisical user get token >/dev/null 2>&1; then
