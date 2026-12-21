@@ -122,6 +122,7 @@ After adding new environment variables -> Update Kubernetes files for all enviro
 Installing dependencies and building -> Update .npmrc or gitconfig to use GITHUB_RO_TOKEN for private deps
 When renaming symbols in code -> Be very careful not to introduce duplication, for example "mike like pepperoni pizzapizza"
 Writing a stub client to satisfy an interface -> name it "noop" no-op client.
+Thom says to merge a PR -> Always squash merge it, "merge" means squash.
 Calling the Doppler API (`api_keys-eh_doppler`) -> Read the gotchas below first.
 
 ### Doppler gotchas
