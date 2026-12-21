@@ -24,8 +24,8 @@ the SessionStart hook (`/root/.claude/hooks/tailscale.sh`), the bridge script
   waits for that file instead of just `Running`. Once the gateway has been down 30s it reruns the hook;
   after 60s it kills `tailscaled` first. Both are counted in seconds, so the fast polling does not
   shorten them, and act at most once per 10s.
-- The watchdog also hashes the key's tool list (`/mcp-rest/tools/list`, every 30s while the gateway is
-  reachable) and kills `mcp-remote` when it changes, so a grant or a new tool reaches the client without a
+- The watchdog also hashes the key's tool list (`/mcp-rest/tools/list`, every loop, ~10s while the gateway
+  is reachable) and kills `mcp-remote` when it changes, so a grant or a new tool reaches the client without a
   manual bounce. The client respawns `mcp-remote` on its next call and lists again.
 - A user-scope MCP entry (`/root/.claude.json`) points at `http://localhost:4000/mcp/` with
   `Authorization: Bearer ${LITELLM_API_KEY}`; the `${...}` is expanded at runtime, never written to disk.
@@ -98,7 +98,7 @@ After adding a tool to `services/mcpkeys/keys.yaml` (lga) and deploying it, the 
    `{"server_id":"api_keys","name":"<tool>","arguments":{"method":"GET","path":"/..."}}`.
 3. **Client list.** Kill only `mcp-remote` (`pkill -f "node /opt/node22/bin/mcp-remote"`), make any litellm call
    so the client respawns it, wait ~20s, then `ToolSearch select:mcp__litellm__api_keys-<tool>`. Tailscale,
-   socat and the watchdog stay up. A new session also works. The watchdog does this itself within ~30s when
+   socat and the watchdog stay up. A new session also works. The watchdog does this itself within ~10s when
    its tool-list hash changes (see Design).
 4. **Restart LiteLLM** only if the gateway view (step 2) still lacks the tool after the grant. LiteLLM has no
    tool cache reload endpoint (`/v1/mcp/server` only lists servers, the registry is disabled). Run it detached

@@ -179,7 +179,6 @@ last_tick=$(date +%s)
 last_beat=$last_tick
 http_state=""
 tools_sum=""
-last_tools=0
 
 log() { echo "$(date -u +%T.%3N) watchdog: $*" >>"$LOG"; }
 
@@ -243,8 +242,7 @@ while true; do
   # The client keeps the tool list it fetched at start. When the key's tools change (a grant, a new tool),
   # kill mcp-remote: the client respawns it on the next call and lists again. A tool list that comes back
   # partial (a server down) restarts it twice, which is harmless.
-  if [ -e "$READY" ] && [ -n "${LITELLM_API_KEY:-}" ] && [ $((now - last_tools)) -ge 30 ]; then
-    last_tools=$now
+  if [ -e "$READY" ] && [ -n "${LITELLM_API_KEY:-}" ]; then
     sum="$(curl -s -m 10 "http://127.0.0.1:${PORT}/mcp-rest/tools/list" -H "Authorization: Bearer ${LITELLM_API_KEY}" 2>/dev/null |
       python3 -c 'import json,sys,hashlib; t=json.load(sys.stdin)["tools"]; print(hashlib.sha1("\n".join(sorted(x["mcp_info"]["server_name"]+"/"+x["name"] for x in t)).encode()).hexdigest())' 2>/dev/null)"
     if [ -n "$sum" ]; then
