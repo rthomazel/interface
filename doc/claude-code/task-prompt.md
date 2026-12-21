@@ -122,3 +122,28 @@ After adding new environment variables -> Update Kubernetes files for all enviro
 Installing dependencies and building -> Update .npmrc or gitconfig to use GITHUB_RO_TOKEN for private deps
 When renaming symbols in code -> Be very careful not to introduce duplication, for example "mike like pepperoni pizzapizza"
 Writing a stub client to satisfy an interface -> name it "noop" no-op client.
+Calling the Doppler API (`api_keys-eh_doppler`) -> Read the gotchas below first.
+
+### Doppler gotchas
+
+- Some Doppler responses contain every secret of the config in plaintext, including ones marked `masked` (that only
+  affects the dashboard) and the resolved values of `${project.config.NAME}` references. This includes
+  `POST /v3/configs/config/secrets` (setting even one secret returns the whole config) and
+  `GET /v3/configs/config/secrets`. Whatever the tool returns lands in the session context and transcript.
+- Prefer calls that return little: `GET /v3/configs/config/secrets/names?project=P&config=C` (names only) and
+  `GET /v3/configs/config/secret?project=P&config=C&name=NAME` (one value).
+- For a call that returns the whole config, do not use the MCP tool, its output cannot be filtered. Call the
+  LiteLLM REST endpoint from the shell and print only what you selected. The body is a JSON string inside the
+  tool result:
+
+  ```bash
+  curl -s localhost:4000/mcp-rest/tools/call -H "Authorization: Bearer $LITELLM_API_KEY" -H 'Content-Type: application/json' \
+    -d '{"server_id":"api_keys","name":"eh_doppler","arguments":{"method":"POST","path":"/v3/configs/config/secrets","headers":{"Content-Type":"application/json"},"body":"{\"project\":\"P\",\"config\":\"C\",\"secrets\":{\"NAME\":\"value\"}}"}}' |
+    python3 -c 'import json,sys; r=json.load(sys.stdin); d=json.loads(json.loads(r["content"][0]["text"])["body"]); print(d["secrets"]["NAME"]["computed"])'
+  ```
+
+  Tested for the `GET` form (only the selected keys were printed). Check the `POST` form with a harmless value on a
+  non-prod config before relying on it, and do not print the whole response while testing.
+- Writes change the stored value only. Whether running pods pick it up depends on how the service syncs Doppler
+  (operator, deploy, restart): check before saying a change is live.
+- Writes to `prod` need an explicit request from Thom naming the project, config and value.
