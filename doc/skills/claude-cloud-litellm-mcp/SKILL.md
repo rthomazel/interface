@@ -24,6 +24,9 @@ the SessionStart hook (`/root/.claude/hooks/tailscale.sh`), the bridge script
   waits for that file instead of just `Running`. Once the gateway has been down 30s it reruns the hook;
   after 60s it kills `tailscaled` first. Both are counted in seconds, so the fast polling does not
   shorten them, and act at most once per 10s.
+- The watchdog also hashes the key's tool list (`/mcp-rest/tools/list`, every loop, ~10s while the gateway
+  is reachable) and kills `mcp-remote` when it changes, so a grant or a new tool reaches the client without a
+  manual bounce. The client respawns `mcp-remote` on its next call and lists again.
 - A user-scope MCP entry (`/root/.claude.json`) points at `http://localhost:4000/mcp/` with
   `Authorization: Bearer ${LITELLM_API_KEY}`; the `${...}` is expanded at runtime, never written to disk.
 - Tailnet ACL: gateway host tagged `tag:ai-gateway`; the cloud tag may reach only
@@ -78,6 +81,38 @@ bash /root/.claude/hooks/tailscale.sh   # logs "hook: tailnet up", restarts the 
 The hook now joins whenever `BackendState` is not `Running`. If a fresh `tailscale up --authkey` is
 still refused, the key is expired or revoked: make a new ephemeral, pre-approved, tagged key and update
 `TAILSCALE_AUTH_KEY` in the environment.
+
+## New tool not showing up (mcpkeys / api_keys)
+
+After adding a tool to `services/mcpkeys/keys.yaml` (lga) and deploying it, the session may not list
+`api_keys-<tool>`. Work through these in order, least intrusive first, and stop at the first that works:
+
+1. **Key permission.** A virtual key only lists and calls the MCP tools it was granted (UI: Keys, the key,
+   MCP servers), so a new tool is invisible until granted. Raw `tools/list` with the session key hides it too,
+   which looks like a stale cache but is not. Thom grants it; the agent cannot.
+2. **Gateway view.** The gateway applies grants at once, no LiteLLM restart. Check with the key's own view and
+   grep the full output (do not truncate it):
+   `curl -s "localhost:4000/mcp-rest/tools/list?server_id=api_keys" -H "Authorization: Bearer $LITELLM_API_KEY" | grep -o '"name":"eh_[a-z_]*"'`
+   (the REST list follows the key's permissions; without `server_id` it returns every server and names are not
+   prefixed). Call it end to end with `POST /mcp-rest/tools/call` and
+   `{"server_id":"api_keys","name":"<tool>","arguments":{"method":"GET","path":"/..."}}`.
+3. **Client list.** Kill only `mcp-remote` (`pkill -f "node /opt/node22/bin/mcp-remote"`), make any litellm call
+   so the client respawns it, wait ~20s, then `ToolSearch select:mcp__litellm__api_keys-<tool>`. Tailscale,
+   socat and the watchdog stay up. A new session also works. The watchdog does this itself within ~10s when
+   its tool-list hash changes (see Design).
+4. **Restart LiteLLM** only if the gateway view (step 2) still lacks the tool after the grant. LiteLLM has no
+   tool cache reload endpoint (`/v1/mcp/server` only lists servers, the registry is disabled). Run it detached
+   (`nohup sh -c 'sleep 1; docker compose restart litellm' &`): the maintenance shell goes through LiteLLM and
+   the restart drops every MCP tool for ~45s.
+
+Tested with the `bench-file_delete` tool, no LiteLLM restart in either direction:
+
+- **Revoke:** the key's `tools/list` and the REST list dropped it at once, and a call failed with
+  `Tool 'file_delete' is not allowed for your key/team on server 'bench'`. The client kept the old schema
+  until `mcp-remote` was bounced and a call made; then the tool left the session's tool list.
+- **Re-grant:** the gateway listed it at once; after one bounce the tool was back in the session within ~20s.
+
+For `eh_doppler` a LiteLLM restart was done before checking step 2, so it was never shown to be necessary.
 
 ## Gotchas
 
