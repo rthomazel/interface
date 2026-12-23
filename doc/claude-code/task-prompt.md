@@ -116,11 +116,13 @@ This is usually used in the rthomazel/mcp repo and deployed on LGA.
 
 ## Do it _when appropriate_
 
-After addressing a PR comment -> Resolve the comment, do NOT reply.
-Do NOT post comments to github.
-After adding new environment variables -> Update Kubernetes files for all environments.
-Installing dependencies and building -> Update .npmrc or gitconfig to use GITHUB_RO_TOKEN for private deps
-When renaming symbols in code -> Be very careful not to introduce duplication, for example "mike like pepperoni pizzapizza"
-Writing a stub client to satisfy an interface -> name it "noop" no-op client.
-Thom says to merge a PR -> Always squash merge it, "merge" means squash.
-Calling the Doppler API (`api_keys-eh_doppler`) -> Setting a secret, and listing a config's secrets, returns every secret in plaintext, masked ones too. The tool output lands in the session. Read single secrets or names only, or call the LiteLLM REST endpoint from the shell and print only the keys you need. Writes to prod need an explicit request.
+- After addressing a PR comment -> Resolve the comment, do NOT reply.
+- Do NOT post comments to github.
+- After adding new environment variables -> Update Kubernetes files for all environments.
+- Installing dependencies and building -> Update .npmrc or gitconfig to use GITHUB_RO_TOKEN for private deps
+- When renaming symbols in code -> Be very careful not to introduce duplication, for example "mike like pepperoni pizzapizza"
+- Writing a stub client to satisfy an interface -> name it "noop" no-op client.
+- Thom says to merge a PR -> Always squash merge it, "merge" means squash.
+- Calling the Doppler API (`api_keys-eh_doppler`) -> Setting a secret, and listing a config's secrets, returns every secret in plaintext, masked ones too.
+  The tool output lands in the session. Read single secrets or names only, or call the LiteLLM REST endpoint from the shell and print only the keys you need. Writes to prod need an explicit request.
+- Pushing a tag -> use LiteLLM tools, the other option blocks tag pushes.
