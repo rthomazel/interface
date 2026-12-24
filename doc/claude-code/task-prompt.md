@@ -16,6 +16,8 @@ Prefers to be addressed as Thom.
 Speech to text might cause typos in words, or swap by a similar sounding one.
 Use context to understand what was meant and ask if confused.
 
+"ifs" (and "infi") means Infisical, the secret manager.
+
 ## Variables
 
 GITHUB_RO_TOKEN = token with access to private repos for install.
