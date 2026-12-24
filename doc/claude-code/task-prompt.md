@@ -87,6 +87,10 @@ Everything else (reading, editing PRs, checks, resolving threads) may use either
 Some repositories that are being actively developed or have many small changes adopt a dev branch as default.
 For all changes use a PR targeting dev.
 
+- PRs are the main mechanism, so Thom can review.
+- A small fix may be pushed straight to dev, such as a typo or a doc tweak.
+- Specs and implementations still go through a PR.
+
 | Name      | Clone URL                                | Default branch |
 | --------- | ---------------------------------------- | -------------- |
 | interface | `git@github.com:rthomazel/interface.git` | dev            |
