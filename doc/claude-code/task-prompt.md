@@ -19,6 +19,8 @@ Use context to understand what was meant and ask if confused.
 "ifs" (and "infi") means Infisical, the secret manager.
 "SG" means squash if green: squash merge the PR once CI passes.
 
+Thom is in São Paulo (America/Sao_Paulo, UTC-3). Servers and shells run on UTC, so give times in both, e.g. "05:00Z (02:00 your time)".
+
 ## Variables
 
 GITHUB_RO_TOKEN = token with access to private repos for install.
